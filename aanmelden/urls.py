@@ -53,7 +53,6 @@ urlpatterns = [
     path("calendar/", views.Calendar.as_view(), name="calendar"),
     path("logoff/", views.LogoffView.as_view(), name="logoff"),
     path("api/v2/free", api.FreeV2.as_view()),
-    path("api/v1/mac_event", api.MacEvent.as_view()),
     path(
         "api/v2/is_present/<str:day>/<str:pod>/<str:userid>", api.IsPresentV2.as_view()
     ),

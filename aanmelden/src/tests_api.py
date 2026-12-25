@@ -5,7 +5,7 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.test import TestCase, Client
 
-from aanmelden.src.models import Slot, UserInfo, Presence, MacAddress
+from aanmelden.src.models import Slot, UserInfo, Presence
 
 DjoUser = get_user_model()
 
@@ -50,31 +50,6 @@ class ApiTestCase(TestCase):
         if data:
             self.assertNotIn("tutors", data[0])
             self.assertNotIn("is_registered", data[0])
-
-    def test_mac_event(self):
-        MacAddress.objects.create(user=self.user, mac="aa:bb:cc:dd:ee:ff")
-        Presence.objects.create(user=self.user, date=self.today, pod=self.slot.pod)
-
-        # Malformed body
-        response = self.client.post(
-            "/api/v1/mac_event",
-            data="join aa:bb:cc:dd:ee:ff",
-            content_type="text/plain",
-        )
-        self.assertEqual(response.status_code, 400)
-
-        # Valid join
-        response = self.client.post(
-            "/api/v1/mac_event",
-            data="join aa:bb:cc:dd:ee:ff extra",
-            content_type="text/plain",
-        )
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.content.decode(), "OK")
-
-        presence = Presence.objects.get(user=self.user, date=self.today)
-        self.assertTrue(presence.seen)
-        self.assertEqual(presence.seen_by, "mac")
 
     def test_present_since_date(self):
         Presence.objects.create(
