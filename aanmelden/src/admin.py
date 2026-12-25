@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth import get_user_model
 
-from aanmelden.src.models import Presence, SpecialDate, MacAddress, UserInfo, Slot
+from aanmelden.src.models import Presence, SpecialDate, UserInfo, Slot
 
 
 @admin.register(Presence)
@@ -30,5 +30,4 @@ admin.site.register(get_user_model(), UserAdmin)
 
 admin.site.register(UserInfo)
 admin.site.register(SpecialDate)
-admin.site.register(MacAddress)
 admin.site.register(Slot)

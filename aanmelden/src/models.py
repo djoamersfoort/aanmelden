@@ -238,15 +238,3 @@ class SpecialDate(models.Model):
 
     def __str__(self):
         return f"{self.date}, Pod: {self.pod}, Slots: {self.free_slots}, Closed: {self.closed}"
-
-
-class MacAddress(models.Model):
-    class Meta:
-        verbose_name_plural = "Mac Addresses"
-        order_with_respect_to = "user"
-
-    def __str__(self):
-        return f"{self.user.first_name} {self.user.last_name}: {self.mac}"
-
-    user = models.ForeignKey(DjoUser, models.CASCADE)
-    mac = models.CharField(max_length=17, null=False, unique=True)
