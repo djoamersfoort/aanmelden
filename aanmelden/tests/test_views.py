@@ -1,10 +1,11 @@
 import datetime
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, Client
 from django.urls import reverse
 
-from aanmelden.src.models import Slot, UserInfo, Presence
+from aanmelden.src.models import Slot, SpecialDate, UserInfo, Presence
 
 DjoUser = get_user_model()
 
@@ -36,6 +37,28 @@ class ViewsTestCase(TestCase):
             name=day_name, pod="m", description="Test Slot", enabled=True  # Ochtend
         )
 
+    def test_oauth_callback_rejects_missing_saved_state(self):
+        session = self.client.session
+        session["code_verifier"] = "saved-verifier"
+        session.save()
+
+        with patch("aanmelden.src.views.OAuth2Session") as oauth_session:
+            response = self.client.get("/oauth/callback?code=code&state=state")
+
+        self.assertEqual(response.status_code, 403)
+        oauth_session.assert_not_called()
+
+    def test_oauth_callback_rejects_missing_code_verifier(self):
+        session = self.client.session
+        session["oauth_state"] = "saved-state"
+        session.save()
+
+        with patch("aanmelden.src.views.OAuth2Session") as oauth_session:
+            response = self.client.get("/oauth/callback?code=code&state=state")
+
+        self.assertEqual(response.status_code, 403)
+        oauth_session.assert_not_called()
+
     def test_main_view_requires_login(self):
         response = self.client.get(reverse("main"))
         self.assertEqual(response.status_code, 302)
@@ -60,6 +83,65 @@ class ViewsTestCase(TestCase):
         self.assertTrue(
             Presence.objects.filter(user=self.user, pod=self.slot.pod).exists()
         )
+
+    def test_register_disabled_slot(self):
+        self.client.force_login(self.user)
+        self.slot.enabled = False
+        self.slot.save()
+
+        response = self.client.get(
+            reverse("register", kwargs={"day": self.slot.name, "pod": self.slot.pod})
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("full", kwargs={"day": self.slot.name, "pod": self.slot.pod}),
+        )
+        self.assertFalse(Presence.objects.filter(user=self.user).exists())
+
+    def test_register_closed_special_date_with_negative_free_slots(self):
+        self.client.force_login(self.user)
+        SpecialDate.objects.create(
+            date=self.slot.date, pod=self.slot.pod, free_slots=-1, closed=True
+        )
+
+        response = self.client.get(
+            reverse("register", kwargs={"day": self.slot.name, "pod": self.slot.pod})
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("full", kwargs={"day": self.slot.name, "pod": self.slot.pod}),
+        )
+        self.assertFalse(Presence.objects.filter(user=self.user).exists())
+
+    def test_register_rejects_expired_stripcard(self):
+        self.client.force_login(self.user)
+        self.user_info.account_type = "strippenkaart"
+        self.user_info.stripcard_count = 5
+        self.user_info.stripcard_expires = self.slot.date - datetime.timedelta(days=1)
+        self.user_info.save()
+
+        response = self.client.get(
+            reverse("register", kwargs={"day": self.slot.name, "pod": self.slot.pod})
+        )
+
+        self.assertRedirects(response, reverse("stripcard_full"))
+        self.assertFalse(Presence.objects.filter(user=self.user).exists())
+
+    def test_register_accepts_stripcard_on_its_expiration_date(self):
+        self.client.force_login(self.user)
+        self.user_info.account_type = "strippenkaart"
+        self.user_info.stripcard_count = 5
+        self.user_info.stripcard_expires = self.slot.date
+        self.user_info.save()
+
+        response = self.client.get(
+            reverse("register", kwargs={"day": self.slot.name, "pod": self.slot.pod})
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(Presence.objects.filter(user=self.user).exists())
 
     def test_deregister_view(self):
         self.client.force_login(self.user)

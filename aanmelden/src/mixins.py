@@ -175,17 +175,16 @@ class AuthenticatedMixin:
         user.is_superuser = user.is_begeleider(decoded_jwt["account_type"])
         user.userinfo.days = decoded_jwt["days"]
         user.userinfo.account_type = decoded_jwt["account_type"]
-        if "stripcard" in decoded_jwt:
-            if decoded_jwt["stripcard"] is not None:
-                user.userinfo.stripcard_used = decoded_jwt["stripcard"]["used"]
-                user.userinfo.stripcard_count = decoded_jwt["stripcard"]["count"]
-                user.userinfo.stripcard_expires = decoded_jwt["stripcard"]["expires"]
-            else:
-                # No active stripcard -> reset counters
-                user.userinfo.stripcard_used = 0
-                user.userinfo.stripcard_count = 0
-
+        if decoded_jwt.get("stripcard") is not None:
+            user.userinfo.stripcard_used = decoded_jwt["stripcard"]["used"]
+            user.userinfo.stripcard_count = decoded_jwt["stripcard"]["count"]
+            user.userinfo.stripcard_expires = decoded_jwt["stripcard"]["expires"]
+        else:
+            # No active stripcard -> reset fields
+            user.userinfo.stripcard_used = 0
+            user.userinfo.stripcard_count = 0
         user.save()
+        user.userinfo.save()
         auth_login(request, user)
 
         return super().dispatch(request, *args, **kwargs)

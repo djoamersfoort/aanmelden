@@ -25,7 +25,7 @@ from aanmelden.src.utils import (
     deregister_future,
     NotEnoughSlotsException,
     TooManyDaysException,
-    StripcardLimitReachedException,
+    StripcardUnavailableException,
     AlreadySeenException,
     mark_seen,
 )
@@ -150,9 +150,9 @@ class Register(AuthenticatedMixin, SlotContextMixin, View):
             return JsonResponse(
                 {"error": "You can only register for one day"}, status=400
             )
-        except StripcardLimitReachedException:
+        except StripcardUnavailableException:
             return JsonResponse(
-                {"error": "You have reached the limit on your strip card"}, status=400
+                {"error": "Your strip card is full or expired"}, status=400
             )
 
         return JsonResponse({"error": None})

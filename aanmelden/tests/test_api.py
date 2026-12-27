@@ -132,7 +132,7 @@ class ApiTestCase(TestCase):
     @patch("aanmelden.src.mixins.get_openid_configuration")
     @patch("aanmelden.src.mixins.get_jwks_client")
     @patch("jwt.decode")
-    def test_api_accepts_missing_stripcard_claim(
+    def test_api_resets_stripcard_counters_when_claim_is_missing(
         self, mock_jwt_decode, _mock_jwks, mock_openid, mock_get_token
     ):
         mock_get_token.return_value = "fake-token"
@@ -151,16 +151,58 @@ class ApiTestCase(TestCase):
         }
         self.user_info.stripcard_used = 2
         self.user_info.stripcard_count = 5
+        self.user_info.stripcard_expires = datetime.date(2029, 1, 1)
         self.user_info.save()
 
         response = self.client.get("/api/v1/slots")
 
         self.assertEqual(response.status_code, 200)
         self.user_info.refresh_from_db()
-        self.assertEqual(self.user_info.stripcard_used, 2)
-        self.assertEqual(self.user_info.stripcard_count, 5)
+        self.assertEqual(self.user_info.stripcard_used, 0)
+        self.assertEqual(self.user_info.stripcard_count, 0)
+        self.assertEqual(self.user_info.stripcard_expires, datetime.date(2029, 1, 1))
         required_claims = mock_jwt_decode.call_args.kwargs["options"]["require"]
         self.assertNotIn("stripcard", required_claims)
+
+    @patch("aanmelden.src.mixins.get_access_token")
+    @patch("aanmelden.src.mixins.get_openid_configuration")
+    @patch("aanmelden.src.mixins.get_jwks_client")
+    @patch("jwt.decode")
+    def test_api_saves_nested_stripcard_claim(
+        self, mock_jwt_decode, _mock_jwks, mock_openid, mock_get_token
+    ):
+        mock_get_token.return_value = "fake-token"
+        mock_openid.return_value = {
+            "id_token_signing_alg_values_supported": ["RS256"],
+            "issuer": "https://idp.example/",
+        }
+        mock_jwt_decode.return_value = {
+            "aanmelden": True,
+            "sub": "1",
+            "email": "user@example.com",
+            "given_name": "Test",
+            "family_name": "User",
+            "account_type": "strippenkaart",
+            "days": 3,
+            "stripcard": {
+                "count": 8,
+                "used": 2,
+                "expires": "2031-04-02",
+            },
+        }
+        self.user_info.account_type = "strippenkaart"
+        self.user_info.stripcard_count = 5
+        self.user_info.stripcard_used = 1
+        self.user_info.stripcard_expires = datetime.date(2029, 1, 1)
+        self.user_info.save()
+
+        response = self.client.get("/api/v1/slots")
+
+        self.assertEqual(response.status_code, 200)
+        self.user_info.refresh_from_db()
+        self.assertEqual(self.user_info.stripcard_count, 8)
+        self.assertEqual(self.user_info.stripcard_used, 2)
+        self.assertEqual(self.user_info.stripcard_expires, datetime.date(2031, 4, 2))
 
     @patch("aanmelden.src.mixins.get_access_token")
     @patch("aanmelden.src.mixins.get_openid_configuration")
