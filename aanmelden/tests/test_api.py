@@ -113,7 +113,9 @@ class ApiTestCase(TestCase):
             "days": 7,
             "stripcard": None,
         }
-        response = self.client.get("/api/v1/slots")
+        trusted_audiences = [settings.IDP_CLIENT_ID, "mobile-app-client-id"]
+        with self.settings(IDP_TRUSTED_AUDIENCES=trusted_audiences):
+            response = self.client.get("/api/v1/slots")
         self.assertEqual(response.status_code, 200)
         data = response.json()
         self.assertIn("slots", data)
@@ -121,7 +123,7 @@ class ApiTestCase(TestCase):
         mock_jwt_decode.assert_called_once()
         decode_kwargs = mock_jwt_decode.call_args.kwargs
         self.assertEqual(decode_kwargs["algorithms"], ["RS256"])
-        self.assertEqual(decode_kwargs["audience"], settings.IDP_CLIENT_ID)
+        self.assertEqual(decode_kwargs["audience"], trusted_audiences)
         self.assertEqual(decode_kwargs["issuer"], "https://idp.example/")
         self.assertNotIn("verify_aud", decode_kwargs["options"])
 

@@ -127,7 +127,9 @@ class AuthenticatedMixin:
                 token,
                 key=signing_key.key,
                 algorithms=["RS256"],
-                audience=settings.IDP_CLIENT_ID,
+                audience=getattr(
+                    settings, "IDP_TRUSTED_AUDIENCES", [settings.IDP_CLIENT_ID]
+                ),
                 issuer=openid_configuration["issuer"],
                 options={
                     "require": [
