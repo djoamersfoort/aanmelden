@@ -131,6 +131,40 @@ class ApiTestCase(TestCase):
     @patch("aanmelden.src.mixins.get_access_token")
     @patch("aanmelden.src.mixins.get_openid_configuration")
     @patch("aanmelden.src.mixins.get_jwks_client")
+    @patch("jwt.decode")
+    def test_api_accepts_missing_stripcard_claim(
+        self, mock_jwt_decode, _mock_jwks, mock_openid, mock_get_token
+    ):
+        mock_get_token.return_value = "fake-token"
+        mock_openid.return_value = {
+            "id_token_signing_alg_values_supported": ["RS256"],
+            "issuer": "https://idp.example/",
+        }
+        mock_jwt_decode.return_value = {
+            "aanmelden": True,
+            "sub": "1",
+            "email": "user@example.com",
+            "given_name": "Test",
+            "family_name": "User",
+            "account_type": "lid",
+            "days": 3,
+        }
+        self.user_info.stripcard_used = 2
+        self.user_info.stripcard_count = 5
+        self.user_info.save()
+
+        response = self.client.get("/api/v1/slots")
+
+        self.assertEqual(response.status_code, 200)
+        self.user_info.refresh_from_db()
+        self.assertEqual(self.user_info.stripcard_used, 2)
+        self.assertEqual(self.user_info.stripcard_count, 5)
+        required_claims = mock_jwt_decode.call_args.kwargs["options"]["require"]
+        self.assertNotIn("stripcard", required_claims)
+
+    @patch("aanmelden.src.mixins.get_access_token")
+    @patch("aanmelden.src.mixins.get_openid_configuration")
+    @patch("aanmelden.src.mixins.get_jwks_client")
     @patch("jwt.decode", side_effect=jwt.InvalidTokenError("invalid token"))
     def test_invalid_jwt_returns_forbidden(
         self, _mock_jwt_decode, _mock_jwks, mock_openid, mock_get_token
@@ -153,7 +187,7 @@ class ApiTestCase(TestCase):
     @patch("aanmelden.src.mixins.get_jwks_client")
     @patch(
         "jwt.decode",
-        side_effect=MissingRequiredClaimError("stripcard"),
+        side_effect=MissingRequiredClaimError("email"),
     )
     def test_missing_required_claim_is_logged_without_token(
         self, _mock_jwt_decode, _mock_jwks, mock_openid, mock_get_token
@@ -169,7 +203,7 @@ class ApiTestCase(TestCase):
 
         self.assertEqual(response.status_code, 403)
         self.assertIn("MissingRequiredClaimError", logs.output[0])
-        self.assertIn("missing claim: stripcard", logs.output[0])
+        self.assertIn("missing claim: email", logs.output[0])
         self.assertNotIn("sensitive-token", logs.output[0])
 
     @patch("aanmelden.src.mixins.get_access_token")
