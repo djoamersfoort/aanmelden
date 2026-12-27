@@ -25,7 +25,7 @@ from aanmelden.src.utils import (
     deregister_future,
     NotEnoughSlotsException,
     TooManyDaysException,
-    StripcardLimitReachedException,
+    StripcardUnavailableException,
     AlreadySeenException,
     JochDetectedException,
     mark_seen,
@@ -53,6 +53,9 @@ class LoginResponseView(View):
     def get(self, request, *args, **kwargs):
         saved_state = request.session.pop("oauth_state", None)
         code_verifier = request.session.pop("code_verifier", None)
+        if not saved_state or not code_verifier:
+            return HttpResponseForbidden("Geen toegang!")
+
         oauth = OAuth2Session(
             client_id=settings.IDP_CLIENT_ID,
             redirect_uri=settings.IDP_REDIRECT_URL,
@@ -139,7 +142,7 @@ class Register(LoginRequiredMixin, SlotContextMixin, TemplateView):
             return HttpResponseRedirect(reverse("full", kwargs=kwargs))
         except TooManyDaysException:
             return HttpResponseRedirect(reverse("only_once"))
-        except StripcardLimitReachedException:
+        except StripcardUnavailableException:
             return HttpResponseRedirect(reverse("stripcard_full"))
 
         return super().get(request, *args, **kwargs)

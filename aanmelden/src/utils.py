@@ -23,7 +23,7 @@ class TooManyDaysException(RegisterException):
     pass
 
 
-class StripcardLimitReachedException(RegisterException):
+class StripcardUnavailableException(RegisterException):
     pass
 
 
@@ -32,6 +32,9 @@ class JochDetectedException(RegisterException):
 
 
 def register(slot, user, skip_checks=False):
+    if not slot.enabled:
+        raise NotEnoughSlotsException()
+
     if not skip_checks:
         if Presence.slots_available(slot.date, slot.pod) <= 0:
             raise NotEnoughSlotsException()
@@ -48,8 +51,18 @@ def register(slot, user, skip_checks=False):
             raise TooManyDaysException()
 
         if DjoUser.has_strippenkaart(user.userinfo.account_type):
-            if user.userinfo.stripcard_used >= user.userinfo.stripcard_count:
-                raise StripcardLimitReachedException()
+            stripcard_expires = user.userinfo.stripcard_expires
+            if isinstance(stripcard_expires, str):
+                try:
+                    stripcard_expires = datetime.date.fromisoformat(stripcard_expires)
+                except ValueError:
+                    raise StripcardUnavailableException() from None
+
+            if (
+                stripcard_expires < date
+                or user.userinfo.stripcard_used >= user.userinfo.stripcard_count
+            ):
+                raise StripcardUnavailableException()
 
     presence = Presence()
     presence.date = slot.date
