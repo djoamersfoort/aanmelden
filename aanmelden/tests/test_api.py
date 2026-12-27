@@ -140,9 +140,12 @@ class ApiTestCase(TestCase):
             "issuer": "https://idp.example/",
         }
 
-        response = self.client.get("/api/v1/slots")
+        with self.assertLogs("aanmelden.src.mixins", level="WARNING") as logs:
+            response = self.client.get("/api/v1/slots")
 
         self.assertEqual(response.status_code, 403)
+        self.assertIn("InvalidTokenError", logs.output[0])
+        self.assertNotIn("invalid token", logs.output[0])
 
     @patch("aanmelden.src.mixins.get_access_token")
     @patch("aanmelden.src.mixins.get_openid_configuration")

@@ -1,4 +1,5 @@
 import hashlib
+import logging
 
 import jwt
 from django.conf import settings
@@ -16,6 +17,8 @@ from aanmelden.src.utils import (
     get_openid_configuration,
     get_jwks_client,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class BegeleiderRequiredMixin(UserPassesTestMixin):
@@ -144,7 +147,8 @@ class AuthenticatedMixin:
                     ]
                 },
             )
-        except PyJWTError:
+        except PyJWTError as exc:
+            logger.warning("JWT validation failed: %s", type(exc).__name__)
             return HttpResponseForbidden()
 
         if not decoded_jwt["aanmelden"]:
