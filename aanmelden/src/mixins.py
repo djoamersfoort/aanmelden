@@ -6,6 +6,7 @@ from django.contrib.auth import login as auth_login
 from django.contrib.auth.mixins import UserPassesTestMixin
 from django.core.cache import cache
 from django.http.response import HttpResponseForbidden, HttpResponseNotFound
+from jwt.exceptions import PyJWTError
 from oauthlib.oauth2 import BackendApplicationClient
 from requests_oauthlib import OAuth2Session
 
@@ -120,13 +121,30 @@ class AuthenticatedMixin:
         openid_configuration = get_openid_configuration()
         jwks_client = get_jwks_client()
 
-        signing_key = jwks_client.get_signing_key_from_jwt(token)
-        decoded_jwt = jwt.decode(
-            token,
-            key=signing_key.key,
-            algorithms=openid_configuration["id_token_signing_alg_values_supported"],
-            options={"verify_aud": False},
-        )
+        try:
+            signing_key = jwks_client.get_signing_key_from_jwt(token)
+            decoded_jwt = jwt.decode(
+                token,
+                key=signing_key.key,
+                algorithms=["RS256"],
+                audience=settings.IDP_CLIENT_ID,
+                issuer=openid_configuration["issuer"],
+                options={
+                    "require": [
+                        "aanmelden",
+                        "sub",
+                        "email",
+                        "given_name",
+                        "family_name",
+                        "account_type",
+                        "days",
+                        "stripcard",
+                    ]
+                },
+            )
+        except PyJWTError:
+            return HttpResponseForbidden()
+
         if not decoded_jwt["aanmelden"]:
             return HttpResponseForbidden()
 
