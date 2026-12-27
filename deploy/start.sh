@@ -8,7 +8,7 @@ python3 manage.py collectstatic --noinput  # Collect static files
 nginx
 
 # Start jobs in a loop
-sh /jobs.sh &
+sh /srv/deploy/jobs.sh &
 
 # Start Gunicorn processes
 echo Starting uvicorn.
