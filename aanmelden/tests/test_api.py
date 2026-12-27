@@ -1,8 +1,10 @@
 import datetime
+import hashlib
 import json
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.test import TestCase, Client
 
 from aanmelden.src.models import Slot, UserInfo, Presence
@@ -257,3 +259,36 @@ class ApiTestCase(TestCase):
         self.assertFalse(
             Presence.objects.filter(user=self.user, pod=self.slot.pod).exists()
         )
+
+    def test_introspection_cache_entry_does_not_authorize_client(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        cache.set("introspection_token", {"access_token": "secret"}, timeout=1800)
+
+        with patch(
+            "aanmelden.src.mixins.ClientCredentialsRequiredMixin.validate_client_token",
+            return_value=False,
+        ) as validate_client_token:
+            response = self.client.post(
+                f"/api/v2/are_present/{self.slot.name}/{self.slot.pod}",
+                HTTP_AUTHORIZATION="Bearer introspection_token",
+            )
+
+        self.assertEqual(response.status_code, 403)
+        validate_client_token.assert_called_once()
+
+    def test_truthy_client_token_cache_value_does_not_authorize(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        token = "cached-token"
+        token_cache_key = (
+            "client_token:" + hashlib.sha256(token.encode("utf-8")).hexdigest()
+        )
+        cache.set(token_cache_key, {"valid": True}, timeout=1800)
+
+        response = self.client.post(
+            f"/api/v2/are_present/{self.slot.name}/{self.slot.pod}",
+            HTTP_AUTHORIZATION=f"Bearer {token}",
+        )
+
+        self.assertEqual(response.status_code, 403)
