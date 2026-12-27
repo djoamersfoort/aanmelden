@@ -1,3 +1,5 @@
+import hashlib
+
 import jwt
 from django.conf import settings
 from django.contrib.auth import login as auth_login
@@ -71,13 +73,17 @@ class ClientCredentialsRequiredMixin:
         if not client_access_token:
             return HttpResponseForbidden()
 
-        token_valid = cache.get(client_access_token)
+        client_token_cache_key = (
+            "client_token:"
+            + hashlib.sha256(client_access_token.encode("utf-8")).hexdigest()
+        )
+        token_valid = cache.get(client_token_cache_key)
         if token_valid is None:
             # No cached result found for this token, query IDP
             token_valid = self.validate_client_token(client_access_token)
-            cache.set(client_access_token, token_valid, timeout=1800)
+            cache.set(client_token_cache_key, token_valid, timeout=1800)
 
-        if not token_valid:
+        if token_valid is not True:
             return HttpResponseForbidden()
 
         return super().dispatch(request, *args, **kwargs)
