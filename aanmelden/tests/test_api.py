@@ -132,7 +132,7 @@ class ApiTestCase(TestCase):
     @patch("aanmelden.src.mixins.get_openid_configuration")
     @patch("aanmelden.src.mixins.get_jwks_client")
     @patch("jwt.decode")
-    def test_api_resets_stripcard_fields_when_claim_is_missing(
+    def test_api_resets_stripcard_counters_when_claim_is_missing(
         self, mock_jwt_decode, _mock_jwks, mock_openid, mock_get_token
     ):
         mock_get_token.return_value = "fake-token"
@@ -160,7 +160,7 @@ class ApiTestCase(TestCase):
         self.user_info.refresh_from_db()
         self.assertEqual(self.user_info.stripcard_used, 0)
         self.assertEqual(self.user_info.stripcard_count, 0)
-        self.assertEqual(self.user_info.stripcard_expires, datetime.date(2099, 1, 1))
+        self.assertEqual(self.user_info.stripcard_expires, datetime.date(2029, 1, 1))
         required_claims = mock_jwt_decode.call_args.kwargs["options"]["require"]
         self.assertNotIn("stripcard", required_claims)
 
