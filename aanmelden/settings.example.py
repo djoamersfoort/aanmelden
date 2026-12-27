@@ -122,6 +122,7 @@ IDP_TOKEN_URL = "https://leden.djoamersfoort.nl/o/token/"
 IDP_API_URL = "https://leden.djoamersfoort.nl/api/v1/member/details"
 IDP_LOGOUT_URL = "https://leden.djoamersfoort.nl/accounts/logout/"
 IDP_API_SCOPES = ["user/basic", "user/names", "user/email"]
+IDP_TRUSTED_AUDIENCES = [IDP_CLIENT_ID]
 INTROSPECTION_CLIENT_ID = "<client id>"
 INTROSPECTION_CLIENT_SECRET = "<client secret>"
 IDP_INTROSPECTION_URL = "https://leden.djoamersfoort.nl/o/introspect/"
