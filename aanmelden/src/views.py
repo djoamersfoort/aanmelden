@@ -6,7 +6,6 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import IntegrityError
 from django.forms.models import model_to_dict
 from django.http import HttpResponseRedirect, HttpResponseForbidden, JsonResponse
-from django.shortcuts import render
 from django.urls import reverse, reverse_lazy
 from django.utils.dateparse import parse_date
 from django.utils.decorators import method_decorator
@@ -118,12 +117,11 @@ class LoginResponseView(View):
 class LogoffView(LoginRequiredMixin, View):
     def post(self, request, *args, **kwargs):
         logout(request)
+        return HttpResponseRedirect(reverse("logged_out"))
 
-        return render(
-            request,
-            "logout.html",
-            {"idp_logout_url": settings.IDP_LOGOUT_URL},
-        )
+
+class LoggedOutView(TemplateView):
+    template_name = "logout.html"
 
 
 @method_decorator(never_cache, name="dispatch")

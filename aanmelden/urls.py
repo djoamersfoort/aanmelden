@@ -52,6 +52,7 @@ urlpatterns = [
     path("report/", views.Report.as_view(), name="report"),
     path("calendar/", views.Calendar.as_view(), name="calendar"),
     path("logoff/", views.LogoffView.as_view(), name="logoff"),
+    path("logged-out/", views.LoggedOutView.as_view(), name="logged_out"),
     path("api/v2/free", api.FreeV2.as_view()),
     path(
         "api/v2/is_present/<str:day>/<str:pod>/<str:userid>", api.IsPresentV2.as_view()

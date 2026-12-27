@@ -1,7 +1,6 @@
 import datetime
 from unittest.mock import patch
 
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.test import TestCase, Client
 from django.urls import reverse
@@ -47,17 +46,21 @@ class ViewsTestCase(TestCase):
         self.assertContains(response, 'method="post"')
         self.assertContains(response, 'name="csrfmiddlewaretoken"')
 
-    def test_logout_posts_to_identity_provider(self):
+    def test_logout_ends_django_session_and_redirects_to_logged_out_page(self):
         self.client.force_login(self.user)
 
         response = self.client.post(reverse("logoff"))
 
+        self.assertRedirects(
+            response, reverse("logged_out"), fetch_redirect_response=False
+        )
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+        response = self.client.get(reverse("logged_out"))
+
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "logout.html")
-        self.assertContains(response, f'action="{settings.IDP_LOGOUT_URL}"')
-        self.assertContains(response, 'method="post"')
-        self.assertContains(response, 'name="csrfmiddlewaretoken"')
-        self.assertNotIn("_auth_user_id", self.client.session)
+        self.assertContains(response, "Je bent uitgelogd.")
 
     def test_oauth_callback_rejects_missing_saved_state(self):
         session = self.client.session
