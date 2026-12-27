@@ -60,10 +60,13 @@
                     </li>
                     {% endif %}
                     <li class="nav-item">
-                        <a class="nav-link" href="{% url 'logoff' %}">
-                            <iconify-icon noobserver icon="line-md:logout" inline aria-hidden="true"></iconify-icon>
-                            Uitloggen
-                        </a>
+                        <form method="post" action="{% url 'logoff' %}">
+                            {% csrf_token %}
+                            <button class="nav-link border-0 bg-transparent" type="submit">
+                                <iconify-icon noobserver icon="line-md:logout" inline aria-hidden="true"></iconify-icon>
+                                Uitloggen
+                            </button>
+                        </form>
                     </li>
                 </ul>
                 <ul class="navbar-nav">

@@ -1,6 +1,7 @@
 import datetime
 from unittest.mock import patch
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.test import TestCase, Client
 from django.urls import reverse
@@ -36,6 +37,27 @@ class ViewsTestCase(TestCase):
         self.slot = Slot.objects.create(
             name=day_name, pod="m", description="Test Slot", enabled=True  # Ochtend
         )
+
+    def test_logout_button_posts_to_local_logout_view(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("main"))
+
+        self.assertContains(response, f'action="{reverse("logoff")}"')
+        self.assertContains(response, 'method="post"')
+        self.assertContains(response, 'name="csrfmiddlewaretoken"')
+
+    def test_logout_posts_to_identity_provider(self):
+        self.client.force_login(self.user)
+
+        response = self.client.post(reverse("logoff"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "logout.html")
+        self.assertContains(response, f'action="{settings.IDP_LOGOUT_URL}"')
+        self.assertContains(response, 'method="post"')
+        self.assertContains(response, 'name="csrfmiddlewaretoken"')
+        self.assertNotIn("_auth_user_id", self.client.session)
 
     def test_oauth_callback_rejects_missing_saved_state(self):
         session = self.client.session
