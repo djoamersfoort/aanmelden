@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Uitloggen | DJO Amersfoort</title>
+</head>
+<body>
+    <p>Je wordt uitgelogd.</p>
+    <form id="idp-logout-form" method="post" action="{{ idp_logout_url }}">
+        {% csrf_token %}
+        <button type="submit">Verder met uitloggen</button>
+    </form>
+    <script>
+        document.getElementById("idp-logout-form").submit();
+    </script>
+</body>
+</html>
