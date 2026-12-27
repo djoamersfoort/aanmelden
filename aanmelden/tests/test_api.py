@@ -4,6 +4,7 @@ import json
 from unittest.mock import patch
 
 import jwt
+from jwt.exceptions import MissingRequiredClaimError
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -146,6 +147,30 @@ class ApiTestCase(TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertIn("InvalidTokenError", logs.output[0])
         self.assertNotIn("invalid token", logs.output[0])
+
+    @patch("aanmelden.src.mixins.get_access_token")
+    @patch("aanmelden.src.mixins.get_openid_configuration")
+    @patch("aanmelden.src.mixins.get_jwks_client")
+    @patch(
+        "jwt.decode",
+        side_effect=MissingRequiredClaimError("stripcard"),
+    )
+    def test_missing_required_claim_is_logged_without_token(
+        self, _mock_jwt_decode, _mock_jwks, mock_openid, mock_get_token
+    ):
+        mock_get_token.return_value = "sensitive-token"
+        mock_openid.return_value = {
+            "id_token_signing_alg_values_supported": ["RS256"],
+            "issuer": "https://idp.example/",
+        }
+
+        with self.assertLogs("aanmelden.src.mixins", level="WARNING") as logs:
+            response = self.client.get("/api/v1/slots")
+
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("MissingRequiredClaimError", logs.output[0])
+        self.assertIn("missing claim: stripcard", logs.output[0])
+        self.assertNotIn("sensitive-token", logs.output[0])
 
     @patch("aanmelden.src.mixins.get_access_token")
     @patch("aanmelden.src.mixins.get_openid_configuration")

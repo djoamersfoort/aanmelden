@@ -7,7 +7,7 @@ from django.contrib.auth import login as auth_login
 from django.contrib.auth.mixins import UserPassesTestMixin
 from django.core.cache import cache
 from django.http.response import HttpResponseForbidden, HttpResponseNotFound
-from jwt.exceptions import PyJWTError
+from jwt.exceptions import MissingRequiredClaimError, PyJWTError
 from oauthlib.oauth2 import BackendApplicationClient
 from requests_oauthlib import OAuth2Session
 
@@ -147,6 +147,13 @@ class AuthenticatedMixin:
                     ]
                 },
             )
+        except MissingRequiredClaimError as exc:
+            logger.warning(
+                "JWT validation failed: %s (missing claim: %s)",
+                type(exc).__name__,
+                exc.claim,
+            )
+            return HttpResponseForbidden()
         except PyJWTError as exc:
             logger.warning("JWT validation failed: %s", type(exc).__name__)
             return HttpResponseForbidden()
