@@ -3,11 +3,15 @@ import hashlib
 import json
 from unittest.mock import patch
 
+import jwt
+
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.test import TestCase, Client
+from django.test import Client, RequestFactory, TestCase
 
 from aanmelden.src.models import Slot, UserInfo, Presence
+from aanmelden.src.utils import get_access_token
 
 DjoUser = get_user_model()
 
@@ -62,6 +66,18 @@ class ApiTestCase(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["count"], 1)
 
+    def test_access_token_query_parameter_is_ignored(self):
+        request = RequestFactory().get("/api/v1/slots?access_token=query-token")
+
+        self.assertIsNone(get_access_token(request))
+
+    def test_access_token_is_extracted_from_authorization_header(self):
+        request = RequestFactory().get(
+            "/api/v1/slots", HTTP_AUTHORIZATION="Bearer header-token"
+        )
+
+        self.assertEqual(get_access_token(request), "header-token")
+
     @patch("aanmelden.src.mixins.get_access_token")
     @patch("aanmelden.src.mixins.get_openid_configuration")
     @patch("aanmelden.src.mixins.get_jwks_client")
@@ -71,7 +87,10 @@ class ApiTestCase(TestCase):
     ):
         # Test an API view that uses AuthenticatedMixin
         mock_get_token.return_value = "fake-token"
-        mock_openid.return_value = {"id_token_signing_alg_values_supported": ["RS256"]}
+        mock_openid.return_value = {
+            "id_token_signing_alg_values_supported": ["HS512"],
+            "issuer": "https://idp.example/",
+        }
         mock_jwt_decode.return_value = {
             "aanmelden": True,
             "sub": "1",  # will become idp-1 which is self.user
@@ -99,6 +118,29 @@ class ApiTestCase(TestCase):
         data = response.json()
         self.assertIn("slots", data)
         self.assertIn("members", data)
+        mock_jwt_decode.assert_called_once()
+        decode_kwargs = mock_jwt_decode.call_args.kwargs
+        self.assertEqual(decode_kwargs["algorithms"], ["RS256"])
+        self.assertEqual(decode_kwargs["audience"], settings.IDP_CLIENT_ID)
+        self.assertEqual(decode_kwargs["issuer"], "https://idp.example/")
+        self.assertNotIn("verify_aud", decode_kwargs["options"])
+
+    @patch("aanmelden.src.mixins.get_access_token")
+    @patch("aanmelden.src.mixins.get_openid_configuration")
+    @patch("aanmelden.src.mixins.get_jwks_client")
+    @patch("jwt.decode", side_effect=jwt.InvalidTokenError("invalid token"))
+    def test_invalid_jwt_returns_forbidden(
+        self, _mock_jwt_decode, _mock_jwks, mock_openid, mock_get_token
+    ):
+        mock_get_token.return_value = "invalid-token"
+        mock_openid.return_value = {
+            "id_token_signing_alg_values_supported": ["RS256"],
+            "issuer": "https://idp.example/",
+        }
+
+        response = self.client.get("/api/v1/slots")
+
+        self.assertEqual(response.status_code, 403)
 
     @patch("aanmelden.src.mixins.get_access_token")
     @patch("aanmelden.src.mixins.get_openid_configuration")
@@ -108,7 +150,10 @@ class ApiTestCase(TestCase):
         self, mock_jwt_decode, _mock_jwks, mock_openid, mock_get_token
     ):
         mock_get_token.return_value = "fake-token"
-        mock_openid.return_value = {"id_token_signing_alg_values_supported": ["RS256"]}
+        mock_openid.return_value = {
+            "id_token_signing_alg_values_supported": ["RS256"],
+            "issuer": "https://idp.example/",
+        }
         mock_jwt_decode.return_value = {
             "aanmelden": True,
             "sub": "2",
@@ -138,7 +183,10 @@ class ApiTestCase(TestCase):
         self, mock_jwt_decode, _mock_jwks, mock_openid, mock_get_token
     ):
         mock_get_token.return_value = "fake-token"
-        mock_openid.return_value = {"id_token_signing_alg_values_supported": ["RS256"]}
+        mock_openid.return_value = {
+            "id_token_signing_alg_values_supported": ["RS256"],
+            "issuer": "https://idp.example/",
+        }
         mock_jwt_decode.return_value = {
             "aanmelden": True,
             "sub": "2",
@@ -167,7 +215,10 @@ class ApiTestCase(TestCase):
         self, mock_jwt_decode, _mock_jwks, mock_openid, mock_get_token
     ):
         mock_get_token.return_value = "fake-token"
-        mock_openid.return_value = {"id_token_signing_alg_values_supported": ["RS256"]}
+        mock_openid.return_value = {
+            "id_token_signing_alg_values_supported": ["RS256"],
+            "issuer": "https://idp.example/",
+        }
         mock_jwt_decode.return_value = {
             "aanmelden": True,
             "sub": "2",
@@ -211,7 +262,10 @@ class ApiTestCase(TestCase):
         self, mock_jwt_decode, _mock_jwks, mock_openid, mock_get_token
     ):
         mock_get_token.return_value = "fake-token"
-        mock_openid.return_value = {"id_token_signing_alg_values_supported": ["RS256"]}
+        mock_openid.return_value = {
+            "id_token_signing_alg_values_supported": ["RS256"],
+            "issuer": "https://idp.example/",
+        }
         mock_jwt_decode.return_value = {
             "aanmelden": True,
             "sub": "1",
@@ -239,7 +293,10 @@ class ApiTestCase(TestCase):
         self, mock_jwt_decode, _mock_jwks, mock_openid, mock_get_token
     ):
         mock_get_token.return_value = "fake-token"
-        mock_openid.return_value = {"id_token_signing_alg_values_supported": ["RS256"]}
+        mock_openid.return_value = {
+            "id_token_signing_alg_values_supported": ["RS256"],
+            "issuer": "https://idp.example/",
+        }
         mock_jwt_decode.return_value = {
             "aanmelden": True,
             "sub": "1",

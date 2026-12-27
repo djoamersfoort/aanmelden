@@ -165,12 +165,11 @@ def get_jwks_client():
     return PyJWKClient(uri=get_openid_configuration()["jwks_uri"])
 
 
-def get_access_token(request) -> tuple[str, None]:
-    token = request.GET.get("access_token", "").strip()
-    if token == "":
-        parts = request.headers.get("authorization", "").split()
-        if len(parts) == 2 and parts[0].lower() == "bearer":
-            token = parts[1]
+def get_access_token(request) -> str | None:
+    parts = request.headers.get("authorization", "").split()
+    token = ""
+    if len(parts) == 2 and parts[0].lower() == "bearer":
+        token = parts[1]
     if token == "":
         return None
     return token
