@@ -36,6 +36,26 @@ Geeft per dagdeel het aantal vrije slots, aantal begeleiders, datum, tijden, etc
 ]
 ```
 
+### /api/v1/special_dates
+Openbaar, zonder autorisatie. Geeft alle bijzondere data vanaf vandaag terug, op volgorde van datum.
+De website haalt deze lijst op bij het bouwen, om te weten wanneer DJO dicht is.
+
+```json
+{
+  "special_dates": [
+    {
+      "date": "2027-01-01",
+      "pod": null,
+      "closed": true,
+      "announcement": "Vanwege nieuwjaarsdag is er vandaag geen DJO"
+    }
+  ]
+}
+```
+
+`pod` is het dagdeel ('m', 'a' of 'e'), of `null` als het voor de hele dag geldt. Een regel voor een dagdeel
+gaat voor een regel voor de hele dag.
+
 ### /api/v1/is_present/\<dag\>/\<pod\>/\<user_id\>
 Geeft terug of een bepaald DJO lid op de opgegeven dag + dagdeel aangemeld is.
 Voor dit endpoint is autorisatie nodig. In de Authorization header wordt een Bearer token

@@ -11,7 +11,7 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import Client, RequestFactory, TestCase
 
-from aanmelden.src.models import Slot, UserInfo, Presence
+from aanmelden.src.models import Slot, SpecialDate, UserInfo, Presence
 from aanmelden.src.utils import get_access_token
 
 DjoUser = get_user_model()
@@ -57,6 +57,47 @@ class ApiTestCase(TestCase):
         if data:
             self.assertNotIn("tutors", data[0])
             self.assertNotIn("is_registered", data[0])
+
+    def test_special_dates_are_public_and_upcoming(self):
+        tomorrow = self.today + datetime.timedelta(days=1)
+        SpecialDate.objects.create(
+            date=tomorrow, free_slots=-1, closed=True, announcement="Kerstvakantie"
+        )
+        SpecialDate.objects.create(
+            date=self.today, pod="e", free_slots=12, closed=False
+        )
+        SpecialDate.objects.create(
+            date=self.today - datetime.timedelta(days=1), free_slots=-1, closed=True
+        )
+
+        response = self.client.get("/api/v1/special_dates")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(),
+            {
+                "special_dates": [
+                    {
+                        "date": self.today.isoformat(),
+                        "pod": "e",
+                        "closed": False,
+                        "announcement": "",
+                    },
+                    {
+                        "date": tomorrow.isoformat(),
+                        "pod": None,
+                        "closed": True,
+                        "announcement": "Kerstvakantie",
+                    },
+                ]
+            },
+        )
+
+    def test_special_dates_empty(self):
+        response = self.client.get("/api/v1/special_dates")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"special_dates": []})
 
     def test_present_since_date(self):
         Presence.objects.create(

@@ -17,7 +17,7 @@ from aanmelden.src.mixins import (
     AuthenticatedMixin,
 )
 from aanmelden.src.models import DjoUser
-from aanmelden.src.models import Presence, Slot, DAY_NUMBERS
+from aanmelden.src.models import Presence, Slot, SpecialDate, DAY_NUMBERS
 from aanmelden.src.utils import (
     register,
     register_future,
@@ -39,6 +39,24 @@ class FreeV2(View):
             slot.pop("is_registered", None)
 
         return JsonResponse(slots, safe=False)
+
+
+class SpecialDates(View):
+    # Public list of upcoming dates that differ from the regular opening hours
+    def get(self, request, *args, **kwargs):
+        special_dates = (
+            SpecialDate.objects.filter(date__gte=date.today())
+            .order_by("date", "pod", "id")
+            .values("date", "pod", "closed", "announcement")
+        )
+        return JsonResponse(
+            {
+                "special_dates": [
+                    {**special_date, "announcement": special_date["announcement"] or ""}
+                    for special_date in special_dates
+                ]
+            }
+        )
 
 
 @method_decorator(csrf_exempt, name="dispatch")
